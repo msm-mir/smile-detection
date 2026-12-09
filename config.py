@@ -21,3 +21,10 @@ class PathConfig:
         os.makedirs(cls.PROCESSED_DATA_DIR, exist_ok=True)
         os.makedirs(cls.WEIGHTS_DIR, exist_ok=True)
         
+class PreprocessConfig:
+    """Face Detection, Alignment, and padding"""
+    DETECTOR_TYPE = "retinaface"
+    MARGIN_PERCENT = 0.15
+    ALIGN_FACES = True
+    IMAGE_SIZE = (224, 224)
+    
