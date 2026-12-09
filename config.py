@@ -28,3 +28,27 @@ class PreprocessConfig:
     ALIGN_FACES = True
     IMAGE_SIZE = (224, 224)
     
+class TrainConfig:
+    """Training Hyperparameters & Fine-Tuning"""
+    SEED = 42
+    DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+    
+    # dataset splitting
+    TRAIN_RATIO = 0.70
+    VAL_RATIO = 0.15
+    TEST_RATIO = 0.15
+    
+    # training hyperparameters
+    BATCH_SIZE = 32
+    NUM_WORKERS = 2
+    
+    # phase 1: trin classification head with frozen backbone
+    EPOCHS_HEAD = 5
+    LR_HEAD = 1e-3
+    
+    # phase 2: unfreeze backbone and fine-tune the network
+    EPOCHS_FINE_TUNE = 15
+    LR_BACKBONE = 1e-5
+
+    WEIGHT_DECAY = 1e-4
+    
