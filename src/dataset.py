@@ -110,4 +110,16 @@ class GenkiDataset(Dataset):
     def __len__(self):
         return len(self.samples)
 
-    
+    def __getitem__(self, idx):
+        sample = self.samples[idx]
+        img_path = os.path.join(self.data_dir, sample["image_name"])
+        
+        # Load image and convert to RGB
+        image = Image.open(img_path).convert("RGB")
+        label = torch.tensor(sample["label"], dtype=torch.float32)
+        
+        if self.transform:
+            image = self.transform(image)
+        
+        return image, label
+
