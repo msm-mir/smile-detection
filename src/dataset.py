@@ -8,12 +8,14 @@ from torchvision import transforms
 # Import configurations from config.py
 from config import PathConfig, TrainConfig, PreprocessConfig
 
-def parse_labels_file(labels_path):
+def parse_labels_file():
     """
     Parses the Genki-4K labels.txt file.
     Each line structure: <label (0 or 1)> <yaw> <pitch> <roll>
     Line index i (1-based) corresponds to filename 'fileXXXX.jpg'.
     """
+    labels_path = PathConfig.LABELS_FILE
+
     if not os.path.exists(labels_path):
         raise FileNotFoundError(f"Labels file not found at: {labels_path}")
 
@@ -62,7 +64,7 @@ def get_dataset_splits(samples):
     
     return train_samples, val_samples, test_samples
 
-def get_transforms(is_train=True):
+def get_transforms(is_train):
     """
     Defines image transformations and data augmentation pipelines. Normalizes images using standard ImageNet mean and std.
     """
@@ -89,3 +91,20 @@ def get_transforms(is_train=True):
                 std=[0.229, 0.224, 0.225]
             )
         ])
+
+class GenkiDataset(Dataset):
+    """
+    Custom PyTorch Dataset class for the Genki-4K smile dataset.
+    """
+    def __init__(self, samples, data_dir, transform=None):
+        """
+        Args:
+        samples (list): List of sample dictionaries containing image_name and label.
+        data_dir (str): Path to the folder containing image files.
+        transform (callable, optional): torchvision transforms to be applied.
+        """
+        self.samples = samples
+        self.data_dir = data_dir
+        self.transform = transform
+        
+    
