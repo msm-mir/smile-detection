@@ -107,4 +107,7 @@ class GenkiDataset(Dataset):
         self.data_dir = data_dir
         self.transform = transform
         
+    def __len__(self):
+        return len(self.samples)
+
     
