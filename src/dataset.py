@@ -40,3 +40,24 @@ def parse_labels_file(labels_path):
             })
             
     return samples
+
+def get_dataset_splits(samples, train_ratio=0.70, val_ratio=0.15, test_ratio=0.15, seed=42):
+    """
+    Splits samples into train, validation, and test sets using stratified sampling.
+    """
+    labels = [sample["label"] for sample in samples]
+    
+    # First split: Train vs (Validation + Test)
+    val_test_ratio = val_ratio + test_ratio
+    train_samples, val_test_samples = train_test_split(
+        samples, train_size=train_ratio, test_size=val_test_ratio, random_state=seed, stratify=labels
+    )
+    
+    # Second split: Validation vs Test
+    val_test_labels = [sample["label"] for sample in val_test_samples]
+    relative_test_ratio = test_ratio / val_test_ratio
+    val_samples, test_samples = train_test_split(
+        val_test_samples, test_size=relative_test_ratio, random_state=seed, stratify=val_test_labels
+    )
+    
+    return train_samples, val_samples, test_samples
