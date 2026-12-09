@@ -41,23 +41,51 @@ def parse_labels_file(labels_path):
             
     return samples
 
-def get_dataset_splits(samples, train_ratio=0.70, val_ratio=0.15, test_ratio=0.15, seed=42):
+def get_dataset_splits(samples):
     """
     Splits samples into train, validation, and test sets using stratified sampling.
     """
     labels = [sample["label"] for sample in samples]
     
     # First split: Train vs (Validation + Test)
-    val_test_ratio = val_ratio + test_ratio
+    val_test_ratio = TrainConfig.VAL_RATIO + TrainConfig.TEST_RATIO
     train_samples, val_test_samples = train_test_split(
-        samples, train_size=train_ratio, test_size=val_test_ratio, random_state=seed, stratify=labels
+        samples, test_size=val_test_ratio, random_state=TrainConfig.SEED, stratify=labels
     )
     
     # Second split: Validation vs Test
     val_test_labels = [sample["label"] for sample in val_test_samples]
-    relative_test_ratio = test_ratio / val_test_ratio
+    relative_test_ratio = TrainConfig.TEST_RATIO / val_test_ratio
     val_samples, test_samples = train_test_split(
-        val_test_samples, test_size=relative_test_ratio, random_state=seed, stratify=val_test_labels
+        val_test_samples, test_size=relative_test_ratio, random_state=TrainConfig.SEED, stratify=val_test_labels
     )
     
     return train_samples, val_samples, test_samples
+
+def get_transforms(is_train=True):
+    """
+    Defines image transformations and data augmentation pipelines. Normalizes images using standard ImageNet mean and std.
+    """
+    image_size = PreprocessConfig.IMAGE_SIZE
+    
+    if is_train:
+        return transforms.Compose([
+            transforms.Resize(image_size),
+            transforms.RandomHorizontalFlip(p=0.5),
+            transforms.RandomRotation(degrees=15),
+            transforms.ColorJitter(brightness=0.2, contrast=0.2),
+            transforms.ToTensor(),
+            transforms.Normalize( # Align input distribution with ImageNet pretrained weights and keep gradients/weight updates balanced
+                mean=[0.485, 0.456, 0.406],
+                std=[0.229, 0.224, 0.225]
+            )
+        ])
+    else:
+        return transforms.Compose([
+            transforms.Resize(image_size),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.485, 0.456, 0.406],
+                std=[0.229, 0.224, 0.225]
+            )
+        ])
