@@ -52,3 +52,12 @@ class TrainConfig:
 
     WEIGHT_DECAY = 1e-4
     
+class InferenceConfig:
+    """Inference Config and Bonus Parts"""
+    SMILE_THRESHOLD = 0.50
+    SMOOTHING_WINDOW_SIZE = 7 # temporal smoothing
+    
+    # visualization options
+    SHOW_INTENSITY_BAR = True
+    DRAW_STICKER = True
+    MULTI_FACE = True
