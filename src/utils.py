@@ -82,3 +82,28 @@ def align_face_landmarks(image_np, landmarks):
     
     return aligned_img
 
+def crop_face_with_margin(image_np, bbox):
+    """
+    Crops the detected face bounding box with an extra margin/padding.
+    """
+    h, w = image_np.shape[:2]
+    x1, y1, x2, y2 = bbox
+    
+    box_w = x2 - x1
+    box_h = y2 - y1
+    
+    # Calculate padding amounts
+    margin_percent = PreprocessConfig.MARGIN_PERCENT
+    dw = int(box_w * margin_percent)
+    dh = int(box_h * margin_percent)
+    
+    # Apply padding while ensuring coordinates stay inside image boundaries
+    crop_x1 = max(0, int(x1 - dw))
+    crop_y1 = max(0, int(y1 - dh))
+    crop_x2 = min(w, int(x2 + dw))
+    crop_y2 = min(h, int(y2 + dh))
+    
+    cropped_face = image_np[crop_y1:crop_y2, crop_x1:crop_x2]
+    
+    return cropped_face
+
