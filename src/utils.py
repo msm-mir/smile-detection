@@ -107,3 +107,44 @@ def crop_face_with_margin(image_np, bbox):
     
     return cropped_face
 
+def process_single_image(image_path, face_detector=None, align=True):
+    """
+    Complete pipeline for a single image:
+    1. Read Image
+    2. Detect Face & Keypoints
+    3. Perform Face Alignment (if enabled)
+    4. Crop face with Margin and Resize
+    """
+    image_np = cv2.imread(image_path)
+    if image_np is None:
+        return None
+    
+    if face_detector is None:
+        face_detector = MediaPipeFaceDetector()
+    
+    detections = face_detector.detect_faces(image_np)
+    
+    # Fallback if no face is detected: center crop
+    if len(detections) == 0:
+        h, w = image_np.shape[:2]
+        crop_size = min(h, w)
+        start_x = (w - crop_size) // 2
+        start_y = (h - crop_size) // 2
+        face_crop = image_np[start_y:start_y+crop_size, start_x:start_x+crop_size]
+    else:
+        primary_face = detections[0] # Largest detected face
+        bbox = primary_face["bbox"]
+        landmarks = primary_face.get("landmarks", {})
+
+        # Step 1: Perform Face Alignment based on eye landmarks
+        if align and landmarks:
+            image_np = align_face_landmarks(image_np, landmarks)
+        
+        # Step 2: Crop face box with extra padding margin
+        face_crop = crop_face_with_margin(image_np, bbox)
+    
+    # Step 3: Resize to 224x224 for MobileNetV2 input
+    face_crop = cv2.resize(face_crop, PreprocessConfig.IMAGE_SIZE)
+    face_crop_rgb = cv2.cvtColor(face_crop, cv2.COLOR_BGR2RGB)
+    
+    return face_crop_rgb
