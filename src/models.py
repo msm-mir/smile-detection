@@ -39,4 +39,17 @@ class MobileNetV2SmileDetector(nn.Module):
         """
         return self.backbone(x)
 
-    
+    def unfreeze_backbone(self, num_blocks=None):
+        """
+        Unfreezes backbone layers for fine-tuning.
+        Args:
+        num_blocks (int, optional): Number of last feature blocks to unfreeze. If None, unfreezes all layers.
+        """
+        if num_blocks is None:
+            # Unfreeze all feature extractor layers
+            for param in self.backbone.features.parameters():
+                param.requires_grad = True
+        else:
+            # Unfreeze only the last N layers/blocks of the backbone
+            for param in list(self.backbone.features.parameters())[-num_blocks:]:
+                param.requires_grad = True
