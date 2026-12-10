@@ -49,3 +49,36 @@ class MediaPipeFaceDetector:
         
         return detections
     
+def align_face_landmarks(image_np, landmarks):
+    """
+    Aligns the face image horizontally based on MediaPipe eye keypoints.
+    """
+    # Verify that eye landmarks exist in the dictionary
+    if not landmarks or 'left_eye' not in landmarks or 'right_eye' not in landmarks:
+        return image_np
+    
+    left_eye = np.array(landmarks['left_eye'], dtype=np.float32)
+    right_eye = np.array(landmarks['right_eye'], dtype=np.float32)
+
+    # Calculate angle between the two eyes
+    dX = right_eye[0] - left_eye[0]
+    dY = right_eye[1] - left_eye[1]
+    angle = np.degrees(np.arctan2(dY, dX))
+    
+    # Calculate center point between the eyes
+    eye_center = (
+        float((left_eye[0] + right_eye[0]) / 2.0),
+        float((left_eye[1] + right_eye[1]) / 2.0)
+    )
+    
+    # Get 2D affine rotation matrix around the eye center
+    h, w = image_np.shape[:2]
+    M = cv2.getRotationMatrix2D(eye_center, angle, scale=1.0)
+    
+    # Apply warp affine transformation
+    aligned_img = cv2.warpAffine(
+        image_np, M, (w, h), flags=cv2.INTER_CUBIC
+    )
+    
+    return aligned_img
+
