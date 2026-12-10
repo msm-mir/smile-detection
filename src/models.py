@@ -32,3 +32,11 @@ class MobileNetV2SmileDetector(nn.Module):
             nn.Linear(128, 1) # Single output logit for binary classification 
         )
     
+    def forward(self, x):
+        """
+        Forward pass through the network.
+        Returns raw logit output (apply sigmoid for probability).
+        """
+        return self.backbone(x)
+
+    
