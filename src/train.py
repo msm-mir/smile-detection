@@ -92,3 +92,100 @@ def evaluate(model, dataloader, criterion, device):
     
     return epoch_loss, epoch_acc, prec, rec, f1
 
+def run_training():
+    """
+    Main training execution function containing two-phase training & final testing.
+    """
+    set_seed()
+    PathConfig.create_dirs()
+    
+    device = torch.device(TrainConfig.DEVICE)
+    print(f"--> Using device: {device}")
+    
+    # 1. Create DataLoaders
+    print("--> Loading dataset splits...")
+    train_loader, val_loader, test_loader = create_dataloaders()
+    
+    # 2. Initialize Model and Loss Function
+    model = MobileNetV2SmileDetector(pretrained=True, freeze_backbone=True).to(device)
+    criterion = nn.BCEWithLogitsLoss()
+    
+    best_val_acc = 0.0
+    
+    # ==========================================
+    # PHASE 1: Train Classification Head Only
+    # ==========================================
+    print("\n" + "="*50)
+    print("Phase 1: Training Classification Head (Backbone Frozen)")
+    print("="*50)
+    
+    optimizer_head = optim.Adam(
+        filter(lambda p: p.requires_grad, model.parameters()),
+        lr=TrainConfig.LR_HEAD,
+        weight_decay=TrainConfig.WEIGHT_DECAY
+    )
+    
+    for epoch in range(1, TrainConfig.EPOCHS_HEAD + 1):
+        t0 = time.time()
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer_head, device)
+        val_loss, val_acc, val_prec, val_rec, val_f1 = evaluate(model, val_loader, criterion, device)
+        elapsed = time.time() - t0
+        
+        print(f"Epoch [{epoch}/{TrainConfig.EPOCHS_HEAD}] ({elapsed:.1f}s) | "
+              f"Train Loss: {train_loss:.4f} - Acc: {train_acc*100:.2f}% | "
+              f"Val Loss: {val_loss:.4f} - Acc: {val_acc*100:.2f}% | - Prec: {val_prec*100:.2f}% - Rec: {val_rec*100:.2f}% - F1: {val_f1:.4f}")
+            
+    # ==========================================
+    # PHASE 2: Fine-Tuning (Unfreeze Backbone)
+    # ==========================================
+    print("\n" + "="*50)
+    print("Phase 2: Fine-Tuning Entire Backbone")
+    print("="*50)
+
+    # Unfreeze only the last N blocks instead of full backbone
+    model.unfreeze_backbone(num_blocks=6)
+    optimizer_fine = optim.Adam(
+        filter(lambda p: p.requires_grad, model.parameters()),
+        lr=TrainConfig.LR_BACKBONE,
+        weight_decay=TrainConfig.WEIGHT_DECAY
+    )
+    
+    for epoch in range(1, TrainConfig.EPOCHS_FINE_TUNE + 1):
+        t0 = time.time()
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer_fine, device)
+        val_loss, val_acc, val_prec, val_rec, val_f1 = evaluate(model, val_loader, criterion, device)
+        elapsed = time.time() - t0
+        
+        print(f"Fine-Tune Epoch [{epoch}/{TrainConfig.EPOCHS_FINE_TUNE}] ({elapsed:.1f}s) | "
+              f"Train Loss: {train_loss:.4f} - Acc: {train_acc*100:.2f}% | "
+              f"Val Loss: {val_loss:.4f} - Acc: {val_acc*100:.2f}% | - Prec: {val_prec*100:.2f}% - Rec: {val_rec*100:.2f}% - F1: {val_f1:.4f}")
+        
+        if val_acc > best_val_acc:
+            best_val_acc = val_acc
+            torch.save(model.state_dict(), PathConfig.BEST_MODEL_PATH)
+            print(f"    >>> Model Checkpoint Saved! (Best Val Acc: {best_val_acc*100:.2f}%)")
+    
+    # ==========================================
+    # FINAL EVALUATION ON UNSEEN TEST SET
+    # ==========================================
+    print("\n" + "="*50)
+    print("Final Evaluation on Test Set")
+    print("="*50)
+    
+    # Load best trained model weights
+    if os.path.exists(PathConfig.BEST_MODEL_PATH):
+        model.load_state_dict(torch.load(PathConfig.BEST_MODEL_PATH))
+        print(f"--> Loaded best model weights from {PathConfig.BEST_MODEL_PATH}")
+        
+    test_loss, test_acc, test_prec, test_rec, test_f1 = evaluate(model, test_loader, criterion, device)
+    
+    print("\n" + "*"*40)
+    print(f" FINAL TEST LOSS : {test_loss:.4f}")
+    print(f" FINAL TEST ACCURACY : {test_acc * 100:.2f}%")
+    print(f" FINAL TEST PRECISION: {test_prec:.4f}")
+    print(f" FINAL TEST RECALL : {test_rec:.4f}")
+    print(f" FINAL TEST F1-SCORE : {test_f1:.4f}")
+    print("*"*40 + "\n")
+    
+if __name__ == "__main__":
+    run_training()
