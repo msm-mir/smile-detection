@@ -7,7 +7,7 @@ class PathConfig:
     
     # dataset and labels path
     DATASET_DIR = os.path.join(BASE_DIR, "data", "files")
-    LABELS_FILE = os.path.join(BASE_DIR, "labels.txt")
+    LABELS_FILE = os.path.join(BASE_DIR, "data", "labels.txt")
     
     # folder for cropped and aligned faces
     PROCESSED_DATASET_DIR = os.path.join(BASE_DIR, "data", "processed_faces")
@@ -18,7 +18,7 @@ class PathConfig:
     
     @classmethod
     def create_dirs(cls):
-        os.makedirs(cls.PROCESSED_DATA_DIR, exist_ok=True)
+        os.makedirs(cls.PROCESSED_DATASET_DIR, exist_ok=True)
         os.makedirs(cls.WEIGHTS_DIR, exist_ok=True)
         
 class PreprocessConfig:
