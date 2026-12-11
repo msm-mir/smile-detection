@@ -1,3 +1,5 @@
 *.pdf
-/data/
-/.vscode/
+src/data/
+src/__pycache__
+.vscode/
+src/weights
