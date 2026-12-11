@@ -1,7 +1,10 @@
+import os
 import cv2
 import numpy as np
-from config import PreprocessConfig
+from tqdm import tqdm
 import mediapipe as mp
+
+from config import PreprocessConfig, PathConfig
 
 class MediaPipeFaceDetector:
     """
@@ -148,3 +151,23 @@ def process_single_image(image_path, face_detector=None, align=True):
     face_crop_rgb = cv2.cvtColor(face_crop, cv2.COLOR_BGR2RGB)
     
     return face_crop_rgb
+
+def run_offline_preprocessing():
+    """
+    Preprocess all images in the raw dataset directory and save the
+    detected, aligned, cropped, and resized faces to the processed directory.
+    """
+    raw_dir = PathConfig.DATASET_DIR
+    processed_dir = PathConfig.PROCESSED_DATASET_DIR
+    image_files = sorted([f for f in os.listdir(raw_dir)])
+
+    print(f"--> Preprocessing {len(image_files)} images (Detect + Align + Crop)...")
+    for image_name in tqdm(image_files):
+        image_path = os.path.join(raw_dir, image_name)
+        face_crop_rgb = process_single_image(image_path)
+        cv2.imwrite(os.path.join(processed_dir, image_name), face_crop_rgb)
+    
+    print("--> Offline preprocessing complete! Saved all faces to:", processed_dir)
+
+if __name__ == "__main__":
+    run_offline_preprocessing()
