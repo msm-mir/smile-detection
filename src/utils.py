@@ -64,8 +64,8 @@ def align_face_landmarks(image_np, landmarks):
     right_eye = np.array(landmarks['right_eye'], dtype=np.float32)
 
     # Calculate angle between the two eyes
-    dX = right_eye[0] - left_eye[0]
-    dY = right_eye[1] - left_eye[1]
+    dX = left_eye[0] - right_eye[0]
+    dY = left_eye[1] - right_eye[1]
     angle = np.degrees(np.arctan2(dY, dX))
     
     # Calculate center point between the eyes
@@ -148,9 +148,7 @@ def process_single_image(image_path, face_detector=None, align=True):
     
     # Step 3: Resize to 224x224 for MobileNetV2 input
     face_crop = cv2.resize(face_crop, PreprocessConfig.IMAGE_SIZE)
-    face_crop_rgb = cv2.cvtColor(face_crop, cv2.COLOR_BGR2RGB)
-    
-    return face_crop_rgb
+    return face_crop
 
 def run_offline_preprocessing():
     """
@@ -162,10 +160,11 @@ def run_offline_preprocessing():
     image_files = sorted([f for f in os.listdir(raw_dir)])
 
     print(f"--> Preprocessing {len(image_files)} images (Detect + Align + Crop)...")
+    face_detector = MediaPipeFaceDetector()
     for image_name in tqdm(image_files):
         image_path = os.path.join(raw_dir, image_name)
-        face_crop_rgb = process_single_image(image_path)
-        cv2.imwrite(os.path.join(processed_dir, image_name), face_crop_rgb)
+        face_crop = process_single_image(image_path, face_detector)
+        cv2.imwrite(os.path.join(processed_dir, image_name), face_crop)
     
     print("--> Offline preprocessing complete! Saved all faces to:", processed_dir)
 
