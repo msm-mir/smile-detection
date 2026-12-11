@@ -127,7 +127,7 @@ def create_dataloaders():
     """
     Main function to parse labels, generate splits, and return PyTorch DataLoaders.
     """
-    data_dir = PathConfig.DATASET_DIR
+    data_dir = PathConfig.PROCESSED_DATASET_DIR
     samples = parse_labels_file()
     train_samples, val_samples, test_samples = get_dataset_splits(samples)
     
@@ -141,21 +141,24 @@ def create_dataloaders():
         train_dataset,
         batch_size=TrainConfig.BATCH_SIZE,
         shuffle=True,
-        num_workers=TrainConfig.NUM_WORKERS
+        num_workers=TrainConfig.NUM_WORKERS,
+        pin_memory=True
     )
     
     val_loader = DataLoader(
         val_dataset,
         batch_size=TrainConfig.BATCH_SIZE,
         shuffle=False,
-        num_workers=TrainConfig.NUM_WORKERS
+        num_workers=TrainConfig.NUM_WORKERS,
+        pin_memory=True
     )
     
     test_loader = DataLoader(
         test_dataset,
         batch_size=TrainConfig.BATCH_SIZE,
         shuffle=False,
-        num_workers=TrainConfig.NUM_WORKERS
+        num_workers=TrainConfig.NUM_WORKERS,
+        pin_memory=True
     )
     
     return train_loader, val_loader, test_loader
