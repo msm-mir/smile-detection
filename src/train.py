@@ -57,7 +57,7 @@ def evaluate(model, dataloader, criterion, device):
     Returns:
     tuple: (loss, accuracy, precision, recall, f1)
     """
-    model.eval() # Disable Dropout & 
+    model.eval() # Disable Dropout
     running_loss = 0.0
     correct_predictions = 0
     total_samples = 0
@@ -133,7 +133,7 @@ def run_training():
         
         print(f"Epoch [{epoch}/{TrainConfig.EPOCHS_HEAD}] ({elapsed:.1f}s) | "
               f"Train Loss: {train_loss:.4f} - Acc: {train_acc*100:.2f}% | "
-              f"Val Loss: {val_loss:.4f} - Acc: {val_acc*100:.2f}% | - Prec: {val_prec*100:.2f}% - Rec: {val_rec*100:.2f}% - F1: {val_f1:.4f}")
+              f"Val Loss: {val_loss:.4f} - Acc: {val_acc*100:.2f}% - Prec: {val_prec:.4f} - Rec: {val_rec:.4f} - F1: {val_f1:.4f}")
             
     # ==========================================
     # PHASE 2: Fine-Tuning (Unfreeze Backbone)
@@ -158,7 +158,7 @@ def run_training():
         
         print(f"Fine-Tune Epoch [{epoch}/{TrainConfig.EPOCHS_FINE_TUNE}] ({elapsed:.1f}s) | "
               f"Train Loss: {train_loss:.4f} - Acc: {train_acc*100:.2f}% | "
-              f"Val Loss: {val_loss:.4f} - Acc: {val_acc*100:.2f}% | - Prec: {val_prec*100:.2f}% - Rec: {val_rec*100:.2f}% - F1: {val_f1:.4f}")
+              f"Val Loss: {val_loss:.4f} - Acc: {val_acc*100:.2f}% - Prec: {val_prec:.4f} - Rec: {val_rec:.4f} - F1: {val_f1:.4f}")
         
         if val_acc > best_val_acc:
             best_val_acc = val_acc
