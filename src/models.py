@@ -1,19 +1,19 @@
 import torch.nn as nn
 from torchvision import models
 
-class MobileNetV2SmileDetector(nn.Module):
+class EfficientNetB2SmileDetector(nn.Module):
     """
-    Smile detection model using MobileNetV2 architecture with Transfer Learning support.
+    Smile detection model using EfficientNet-B2 architecture with Transfer Learning support.
     """
     def __init__(self, pretrained=True, freeze_backbone=True):
-        super(MobileNetV2SmileDetector, self).__init__()
+        super(EfficientNetB2SmileDetector, self).__init__()
         
-        # Load pre-trained MobileNetV2 weights
+        # Load pre-trained EfficientNet-B2 weights
         if pretrained:
-            weights = models.MobileNetV2_Weights.DEFAULT
-            self.backbone = models.mobilenet_v2(weights=weights)
+            weights = models.EfficientNet_B2_Weights.IMAGENET1K_V1
+            self.backbone = models.efficientnet_b2(weights=weights)
         else:
-            self.backbone = models.mobilenet_v2(weights=None)
+            self.backbone = models.efficientnet_b2(weights=None)
         
         # Freeze backbone parameters for initial feature extraction
         if freeze_backbone:
@@ -51,5 +51,6 @@ class MobileNetV2SmileDetector(nn.Module):
                 param.requires_grad = True
         else:
             # Unfreeze only the last N layers/blocks of the backbone
-            for param in list(self.backbone.features.parameters())[-num_blocks:]:
-                param.requires_grad = True
+            for block in self.backbone.features[-num_blocks:]:
+                for param in block.parameters():
+                    param.requires_grad = True
