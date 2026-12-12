@@ -7,7 +7,7 @@ from sklearn.metrics import precision_score, recall_score, f1_score
 
 from config import PathConfig, TrainConfig
 from dataset import create_dataloaders
-from models import MobileNetV2SmileDetector
+from models import EfficientNetB2SmileDetector
 
 def set_seed():
     """
@@ -107,7 +107,7 @@ def run_training():
     train_loader, val_loader, test_loader = create_dataloaders()
     
     # 2. Initialize Model and Loss Function
-    model = MobileNetV2SmileDetector(pretrained=True, freeze_backbone=True).to(device)
+    model = EfficientNetB2SmileDetector(pretrained=True, freeze_backbone=True).to(device)
     criterion = nn.BCEWithLogitsLoss()
     
     best_val_acc = 0.0
@@ -143,16 +143,20 @@ def run_training():
     print("="*50)
 
     # Unfreeze only the last N blocks instead of full backbone
-    model.unfreeze_backbone(num_blocks=6)
+    model.unfreeze_backbone(num_blocks=None)
     optimizer_fine = optim.Adam(
         filter(lambda p: p.requires_grad, model.parameters()),
         lr=TrainConfig.LR_BACKBONE,
         weight_decay=TrainConfig.WEIGHT_DECAY
     )
+
+    # Cosine decay: large steps early, small steps to settle at the end
+    scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer_fine, T_max=TrainConfig.EPOCHS_FINE_TUNE)
     
     for epoch in range(1, TrainConfig.EPOCHS_FINE_TUNE + 1):
         t0 = time.time()
         train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer_fine, device)
+        scheduler.step()
         val_loss, val_acc, val_prec, val_rec, val_f1 = evaluate(model, val_loader, criterion, device)
         elapsed = time.time() - t0
         
@@ -174,7 +178,7 @@ def run_training():
     
     # Load best trained model weights
     if os.path.exists(PathConfig.BEST_MODEL_PATH):
-        model.load_state_dict(torch.load(PathConfig.BEST_MODEL_PATH))
+        model.load_state_dict(torch.load(PathConfig.BEST_MODEL_PATH, map_location=device))
         print(f"--> Loaded best model weights from {PathConfig.BEST_MODEL_PATH}")
         
     test_loss, test_acc, test_prec, test_rec, test_f1 = evaluate(model, test_loader, criterion, device)
