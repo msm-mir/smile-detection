@@ -28,6 +28,10 @@ def train_one_epoch(model, dataloader, criterion, optimizer, device):
     running_loss = 0.0
     correct_predictions = 0
     total_samples = 0
+
+    # Keep frozen backbone BatchNorm layers in evaluation mode
+    if not any(p.requires_grad for p in model.backbone.features.parameters()):
+        model.backbone.features.eval()
     
     for images, labels in dataloader: # On each batch
         images = images.to(device)
