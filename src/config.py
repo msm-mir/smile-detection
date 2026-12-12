@@ -47,6 +47,7 @@ class TrainConfig:
     # phase 2: unfreeze backbone and fine-tune the network
     EPOCHS_FINE_TUNE = 15
     LR_BACKBONE = 1e-4
+    NUM_BLOCKS = None
 
     WEIGHT_DECAY = 1e-4
     
