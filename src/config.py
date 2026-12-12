@@ -23,9 +23,7 @@ class PathConfig:
         
 class PreprocessConfig:
     """Face Detection, Alignment, and padding"""
-    DETECTOR_TYPE = "retinaface"
     MARGIN_PERCENT = 0.15
-    ALIGN_FACES = True
     IMAGE_SIZE = (224, 224)
     
 class TrainConfig:
@@ -48,16 +46,11 @@ class TrainConfig:
     
     # phase 2: unfreeze backbone and fine-tune the network
     EPOCHS_FINE_TUNE = 15
-    LR_BACKBONE = 1e-5
+    LR_BACKBONE = 1e-4
 
     WEIGHT_DECAY = 1e-4
     
 class InferenceConfig:
     """Inference Config and Bonus Parts"""
     SMILE_THRESHOLD = 0.50
-    SMOOTHING_WINDOW_SIZE = 7 # temporal smoothing
-    
-    # visualization options
-    SHOW_INTENSITY_BAR = True
-    DRAW_STICKER = True
-    MULTI_FACE = True
+    SMOOTHING_WINDOW_SIZE = 5 # temporal smoothing
