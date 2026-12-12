@@ -1,5 +1,6 @@
 import os
 import cv2
+import shutil
 import numpy as np
 from tqdm import tqdm
 import mediapipe as mp
@@ -52,39 +53,6 @@ class MediaPipeFaceDetector:
         
         return detections
     
-def align_face_landmarks(image_np, landmarks):
-    """
-    Aligns the face image horizontally based on MediaPipe eye keypoints.
-    """
-    # Verify that eye landmarks exist in the dictionary
-    if not landmarks or 'left_eye' not in landmarks or 'right_eye' not in landmarks:
-        return image_np
-    
-    left_eye = np.array(landmarks['left_eye'], dtype=np.float32)
-    right_eye = np.array(landmarks['right_eye'], dtype=np.float32)
-
-    # Calculate angle between the two eyes
-    dX = left_eye[0] - right_eye[0]
-    dY = left_eye[1] - right_eye[1]
-    angle = np.degrees(np.arctan2(dY, dX))
-    
-    # Calculate center point between the eyes
-    eye_center = (
-        float((left_eye[0] + right_eye[0]) / 2.0),
-        float((left_eye[1] + right_eye[1]) / 2.0)
-    )
-    
-    # Get 2D affine rotation matrix around the eye center
-    h, w = image_np.shape[:2]
-    M = cv2.getRotationMatrix2D(eye_center, angle, scale=1.0)
-    
-    # Apply warp affine transformation
-    aligned_img = cv2.warpAffine(
-        image_np, M, (w, h), flags=cv2.INTER_CUBIC
-    )
-    
-    return aligned_img
-
 def crop_face_with_margin(image_np, bbox):
     """
     Crops the detected face bounding box with an extra margin/padding.
@@ -94,6 +62,9 @@ def crop_face_with_margin(image_np, bbox):
     
     box_w = x2 - x1
     box_h = y2 - y1
+
+    if box_w <= 0 or box_h <= 0:
+        return None, None
     
     # Calculate padding amounts
     margin_percent = PreprocessConfig.MARGIN_PERCENT
@@ -107,48 +78,82 @@ def crop_face_with_margin(image_np, bbox):
     crop_y2 = min(h, int(y2 + dh))
     
     cropped_face = image_np[crop_y1:crop_y2, crop_x1:crop_x2]
+    if cropped_face.size == 0:
+        return None, None
     
-    return cropped_face
+    return cropped_face, (crop_x1, crop_y1)
 
-def process_single_image(image_path, face_detector=None, align=True):
+def align_face_landmarks(cropped_face, landmarks, crop_origin):
+    """
+    Aligns the face image horizontally based on MediaPipe eye keypoints.
+    """
+    # Verify that eye landmarks exist in the dictionary
+    if not landmarks or 'left_eye' not in landmarks or 'right_eye' not in landmarks:
+        return cropped_face
+
+    crop_x, crop_y = crop_origin
+    
+    left_eye = np.array(landmarks['left_eye'], dtype=np.float32)
+    right_eye = np.array(landmarks['right_eye'], dtype=np.float32)
+
+    # Convert global coordinates to local crop coordinates
+    left_eye -= np.array([crop_x, crop_y], dtype=np.float32)
+    right_eye -= np.array([crop_x, crop_y], dtype=np.float32)
+
+    h, w = cropped_face.shape[:2]
+
+    # Validate landmark coordinates
+    for point in (left_eye, right_eye):
+        if not (0 <= point[0] < w and 0 <= point[1] < h):
+            return cropped_face
+
+    # Calculate angle between the two eyes
+    dX = left_eye[0] - right_eye[0]
+    dY = left_eye[1] - right_eye[1]
+    angle = np.degrees(np.arctan2(dY, dX))
+    
+    # Calculate center point between the eyes
+    eye_center = (
+        float((left_eye[0] + right_eye[0]) / 2.0),
+        float((left_eye[1] + right_eye[1]) / 2.0)
+    )
+    
+    # Get 2D affine rotation matrix around the eye center
+    M = cv2.getRotationMatrix2D(eye_center, angle, scale=1.0)
+    
+    # Apply warp affine transformation
+    aligned_img = cv2.warpAffine(
+        cropped_face, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101
+    )
+    
+    return aligned_img
+
+def process_single_image(image_np, primary_face):
     """
     Complete pipeline for a single image:
-    1. Read Image
-    2. Detect Face & Keypoints
-    3. Perform Face Alignment (if enabled)
-    4. Crop face with Margin and Resize
+    1. Detect Face & Keypoints
+    2. Crop face with Margin
+    3. Perform Face Alignment
+    4. Resize
     """
-    image_np = cv2.imread(image_path)
-    if image_np is None:
+    bbox = primary_face["bbox"]
+    landmarks = primary_face.get("landmarks", {})
+
+    # Step 1: Crop face box with extra padding margin
+    cropped_face, crop_origin = crop_face_with_margin(image_np, bbox)
+    if cropped_face is None:
         return None
     
-    if face_detector is None:
-        face_detector = MediaPipeFaceDetector()
-    
-    detections = face_detector.detect_faces(image_np)
-    
-    # Fallback if no face is detected: center crop
-    if len(detections) == 0:
-        h, w = image_np.shape[:2]
-        crop_size = min(h, w)
-        start_x = (w - crop_size) // 2
-        start_y = (h - crop_size) // 2
-        face_crop = image_np[start_y:start_y+crop_size, start_x:start_x+crop_size]
+    # Step 2: Perform Face Alignment based on eye landmarks
+    if landmarks:
+        aligned_face = align_face_landmarks(cropped_face, landmarks, crop_origin)
     else:
-        primary_face = detections[0] # Largest detected face
-        bbox = primary_face["bbox"]
-        landmarks = primary_face.get("landmarks", {})
-
-        # Step 1: Perform Face Alignment based on eye landmarks
-        if align and landmarks:
-            image_np = align_face_landmarks(image_np, landmarks)
-        
-        # Step 2: Crop face box with extra padding margin
-        face_crop = crop_face_with_margin(image_np, bbox)
+        aligned_face = cropped_face
     
-    # Step 3: Resize to 224x224 for MobileNetV2 input
-    face_crop = cv2.resize(face_crop, PreprocessConfig.IMAGE_SIZE)
-    return face_crop
+    # Step 3: Resize to 224x224 for model input
+    preprocessed_face = cv2.resize(aligned_face, PreprocessConfig.IMAGE_SIZE, interpolation=cv2.INTER_AREA)
+    
+    return preprocessed_face
 
 def run_offline_preprocessing():
     """
@@ -159,11 +164,29 @@ def run_offline_preprocessing():
     processed_dir = PathConfig.PROCESSED_DATASET_DIR
     image_files = sorted([f for f in os.listdir(raw_dir)])
 
+    # Remove the previous processed dataset directory
+    if os.path.exists(processed_dir):
+        shutil.rmtree(processed_dir)
+
+    # Create a fresh directory
+    os.makedirs(processed_dir, exist_ok=True)
+
     print(f"--> Preprocessing {len(image_files)} images (Detect + Align + Crop)...")
     face_detector = MediaPipeFaceDetector()
     for image_name in tqdm(image_files):
-        image_path = os.path.join(raw_dir, image_name)
-        face_crop = process_single_image(image_path, face_detector)
+        image_np = cv2.imread(os.path.join(raw_dir, image_name))
+        if image_np is None or image_np.size == 0:
+            continue
+
+        detections = face_detector.detect_faces(image_np)
+        if len(detections) != 0:
+            primary_face = max(detections, key=lambda face: (
+                    (face["bbox"][2] - face["bbox"][0]) * (face["bbox"][3] - face["bbox"][1])
+            )) # Largest detected face
+        else:
+            continue # If no face is detected
+        
+        face_crop = process_single_image(image_np, primary_face)
         cv2.imwrite(os.path.join(processed_dir, image_name), face_crop)
     
     print("--> Offline preprocessing complete! Saved all faces to:", processed_dir)
