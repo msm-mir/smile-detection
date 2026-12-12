@@ -147,8 +147,8 @@ def run_training():
     print("Phase 2: Fine-Tuning Entire Backbone")
     print("="*50)
 
-    # Unfreeze only the last N blocks instead of full backbone
-    model.unfreeze_backbone(num_blocks=None)
+    # Unfreeze the last N blocks
+    model.unfreeze_backbone(num_blocks=TrainConfig.NUM_BLOCKS)
     optimizer_fine = optim.Adam(
         filter(lambda p: p.requires_grad, model.parameters()),
         lr=TrainConfig.LR_BACKBONE,
