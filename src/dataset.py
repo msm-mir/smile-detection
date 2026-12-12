@@ -31,6 +31,10 @@ def parse_labels_file():
             
             # Format filename as file0001.jpg, file0002.jpg, etc.
             img_name = f"file{idx:04d}.jpg"
+
+            # Skip images where face detection failed during preprocessing
+            if not os.path.exists(os.path.join(PathConfig.PROCESSED_DATASET_DIR, img_name)):
+                continue
             
             # Extract facial pose angles (yaw, pitch, roll) if needed
             pose_angles = [float(val) for val in parts[1:]] if len(parts) > 1 else []
