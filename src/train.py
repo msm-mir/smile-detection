@@ -5,7 +5,7 @@ import torch.nn as nn
 import torch.optim as optim
 from sklearn.metrics import precision_score, recall_score, f1_score
 
-from config import PathConfig, TrainConfig
+from config import PathConfig, TrainConfig, InferenceConfig
 from dataset import create_dataloaders
 from models import EfficientNetB2SmileDetector
 
@@ -18,7 +18,7 @@ def set_seed():
     torch.cuda.manual_seed_all(seed)
     torch.backends.cudnn.deterministic = True
 
-def train_one_epoch(model, dataloader, criterion, optimizer, device):
+def train_one_epoch(model, dataloader, criterion, optimizer, device, threshold):
     """
     Trains the model for a single epoch.
     Returns:
@@ -47,7 +47,7 @@ def train_one_epoch(model, dataloader, criterion, optimizer, device):
         # Track running loss and predictions
         running_loss += loss.item() * images.size(0) # loss.item() is avg loss of this batch
         probabilities = torch.sigmoid(outputs)
-        preds = (probabilities >= 0.5).float() # 1.0 smiling | 0.0 not smiling
+        preds = (probabilities >= threshold).float() # 1.0 smiling | 0.0 not smiling
         correct_predictions += torch.sum(preds == labels).item()
         total_samples += images.size(0)
         
@@ -55,7 +55,7 @@ def train_one_epoch(model, dataloader, criterion, optimizer, device):
     epoch_acc = correct_predictions / total_samples
     return epoch_loss, epoch_acc
 
-def evaluate(model, dataloader, criterion, device):
+def evaluate(model, dataloader, criterion, device, threshold):
     """
     Evaluates the model on validation or test set.
     Returns:
@@ -79,7 +79,7 @@ def evaluate(model, dataloader, criterion, device):
             
             running_loss += loss.item() * images.size(0)
             probabilities = torch.sigmoid(outputs)
-            preds = (probabilities >= 0.5).float()
+            preds = (probabilities >= threshold).float()
             correct_predictions += torch.sum(preds == labels).item()
             total_samples += images.size(0)
             
@@ -115,6 +115,7 @@ def run_training():
     criterion = nn.BCEWithLogitsLoss()
     
     best_val_acc = 0.0
+    threshold = InferenceConfig.SMILE_THRESHOLD
     
     # ==========================================
     # PHASE 1: Train Classification Head Only
@@ -131,8 +132,8 @@ def run_training():
     
     for epoch in range(1, TrainConfig.EPOCHS_HEAD + 1):
         t0 = time.time()
-        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer_head, device)
-        val_loss, val_acc, val_prec, val_rec, val_f1 = evaluate(model, val_loader, criterion, device)
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer_head, device, threshold)
+        val_loss, val_acc, val_prec, val_rec, val_f1 = evaluate(model, val_loader, criterion, device, threshold)
         elapsed = time.time() - t0
         
         print(f"Epoch [{epoch}/{TrainConfig.EPOCHS_HEAD}] ({elapsed:.1f}s) | "
@@ -159,9 +160,9 @@ def run_training():
     
     for epoch in range(1, TrainConfig.EPOCHS_FINE_TUNE + 1):
         t0 = time.time()
-        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer_fine, device)
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer_fine, device, threshold)
         scheduler.step()
-        val_loss, val_acc, val_prec, val_rec, val_f1 = evaluate(model, val_loader, criterion, device)
+        val_loss, val_acc, val_prec, val_rec, val_f1 = evaluate(model, val_loader, criterion, device, threshold)
         elapsed = time.time() - t0
         
         print(f"Fine-Tune Epoch [{epoch}/{TrainConfig.EPOCHS_FINE_TUNE}] ({elapsed:.1f}s) | "
@@ -185,7 +186,7 @@ def run_training():
         model.load_state_dict(torch.load(PathConfig.BEST_MODEL_PATH, map_location=device))
         print(f"--> Loaded best model weights from {PathConfig.BEST_MODEL_PATH}")
         
-    test_loss, test_acc, test_prec, test_rec, test_f1 = evaluate(model, test_loader, criterion, device)
+    test_loss, test_acc, test_prec, test_rec, test_f1 = evaluate(model, test_loader, criterion, device, threshold)
     
     print("\n" + "*"*40)
     print(f" FINAL TEST LOSS : {test_loss:.4f}")
