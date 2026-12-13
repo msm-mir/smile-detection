@@ -146,7 +146,7 @@ def create_dataloaders():
         batch_size=TrainConfig.BATCH_SIZE,
         shuffle=True,
         num_workers=TrainConfig.NUM_WORKERS,
-        pin_memory=True
+        pin_memory=torch.cuda.is_available()
     )
     
     val_loader = DataLoader(
@@ -154,7 +154,7 @@ def create_dataloaders():
         batch_size=TrainConfig.BATCH_SIZE,
         shuffle=False,
         num_workers=TrainConfig.NUM_WORKERS,
-        pin_memory=True
+        pin_memory=torch.cuda.is_available()
     )
     
     test_loader = DataLoader(
@@ -162,7 +162,7 @@ def create_dataloaders():
         batch_size=TrainConfig.BATCH_SIZE,
         shuffle=False,
         num_workers=TrainConfig.NUM_WORKERS,
-        pin_memory=True
+        pin_memory=torch.cuda.is_available()
     )
     
     return train_loader, val_loader, test_loader
