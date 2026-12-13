@@ -21,3 +21,35 @@ class TemporalSmoother:
         self.buffer.append(val)
         return sum(self.buffer) / len(self.buffer)
 
+class SmileVideoInference:
+    """
+    Main real-time inference class for webcam and video smile detection.
+    """
+    def __init__(self, model_path=PathConfig.BEST_MODEL_PATH):
+        self.device = torch.device(TrainConfig.DEVICE)
+        
+        # Load pre-trained model
+        self.model = EfficientNetB2SmileDetector(pretrained=False, freeze_backbone=False)
+        if os.path.exists(model_path):
+            self.model.load_state_dict(torch.load(model_path, map_location=self.device))
+            print(f"--> Loaded model weights successfully from: {model_path}")
+        else:
+            raise FileNotFoundError(f"Model checkpoint not found: {model_path}")
+        
+        self.model.to(self.device)
+        self.model.eval()
+        
+        # Initialize detector and temporal smoothers
+        self.face_detector = MediaPipeFaceDetector()
+        self.smoothers = {} # Dictionary to store smoothers for active face slots
+
+        self.transform = transforms.Compose([
+            transforms.Resize(PreprocessConfig.IMAGE_SIZE),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.485, 0.456, 0.406],
+                std=[0.229, 0.224, 0.225]
+            )
+        ])
+    
+    
