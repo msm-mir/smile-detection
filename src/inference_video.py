@@ -52,4 +52,13 @@ class SmileVideoInference:
             )
         ])
     
+    def preprocess_crop(self, face_crop_bgr):
+            """
+            Preprocesses a cropped face image to PyTorch tensor matching ImageNet normalization.
+            """
+            rgb = cv2.cvtColor(face_crop_bgr, cv2.COLOR_BGR2RGB)
+            pil_img = Image.fromarray(rgb)
+            tensor = self.transform(pil_img).unsqueeze(0)
+            return tensor.to(self.device)
+        
     
