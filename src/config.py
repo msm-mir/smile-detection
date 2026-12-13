@@ -15,6 +15,9 @@ class PathConfig:
     # folder for final weights of the model
     WEIGHTS_DIR = os.path.join(BASE_DIR, "weights")
     BEST_MODEL_PATH = os.path.join(WEIGHTS_DIR, "best_model.pth")
+
+    # smile emoji path for inference
+    EMOJI_PATH = os.path.join(BASE_DIR, "assets", "smile_emoji.png")
     
     @classmethod
     def create_dirs(cls):
